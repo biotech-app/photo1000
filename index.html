@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>عرض الصورة التفاعلية</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      padding: 12px;
+    }
+
+    .stage {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      line-height: 0;
+      direction: ltr;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .stage img {
+      display: none;
+      max-width: 100%;
+      max-height: 92vh;
+      width: auto;
+      height: auto;
+      border-radius: 6px;
+    }
+
+    .hotspot-btn {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border-style: solid;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      text-decoration: none;
+      font-weight: 700;
+      line-height: 1.15;
+      direction: rtl;
+      cursor: pointer;
+      overflow: hidden;
+      word-break: break-word;
+      -webkit-tap-highlight-color: transparent;
+      --pulse-color: rgba(37, 99, 235, 0.55);
+    }
+
+    .hotspot-btn.pulse {
+      animation: pulseRing 1.8s infinite;
+    }
+
+    .editing .hotspot-btn {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .editing .hotspot-btn:active {
+      cursor: grabbing;
+    }
+
+    @keyframes pulseRing {
+      0% {
+        box-shadow: 0 0 0 0 var(--pulse-color);
+      }
+      70% {
+        box-shadow: 0 0 0 14px rgba(37, 99, 235, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+      }
+    }
+
+    .error-box {
+      display: none;
+      max-width: 440px;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #991b1b;
+      text-align: center;
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .editor-panel {
+      display: none;
+      margin-top: 16px;
+      width: 100%;
+      max-width: 480px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 14px;
+      color: #0f172a;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .editing .editor-panel {
+      display: block;
+    }
+
+    .editor-panel h2 {
+      font-size: 16px;
+      margin-bottom: 6px;
+      color: #1d4ed8;
+    }
+
+    .editor-hint {
+      font-size: 12px;
+      color: #475569;
+      margin-bottom: 12px;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .field input[type="text"],
+    .field input[type="url"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      background: #ffffff;
+    }
+
+    .field input[type="range"] {
+      width: 100%;
+      accent-color: #2563eb;
+    }
+
+    .colors-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .color-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .color-item input[type="color"] {
+      width: 34px;
+      height: 28px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 0;
+      background: none;
+      cursor: pointer;
+    }
+
+    .checks-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .checks-row label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .config-out {
+      width: 100%;
+      height: 185px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #1e293b;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 12px;
+      direction: ltr;
+      text-align: left;
+      resize: vertical;
+      margin-bottom: 8px;
+    }
+
+    .copy-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .copy-btn:active {
+      background: #1d4ed8;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="stage" id="stage">
+    <img id="mainImage" alt="صورة تفاعلية">
+    <a id="hotspotBtn" class="hotspot-btn" href="#">اضغط هنا</a>
+  </div>
+
+  <div id="errorBox" class="error-box"></div>
+
+  <div class="editor-panel" id="editorPanel">
+    <h2>وضع ضبط مكان الدائرة</h2>
+    <p class="editor-hint">اسحب الدائرة بإصبعك أو الماوس فوق الكلمة المطلوبة، ثم اضغط "نسخ الإعدادات" واستبدل قسم CONFIG داخل ملف index.html في GitHub.</p>
+
+    <div class="field">
+      <label for="urlInput">الرابط المطلوب عند الضغط</label>
+      <input type="url" id="urlInput" dir="ltr" placeholder="https://example.com">
+    </div>
+
+    <div class="field">
+      <label for="textInput">النص داخل الدائرة</label>
+      <input type="text" id="textInput" placeholder="اضغط هنا">
+    </div>
+
+    <div class="field">
+      <label for="sizeRange">حجم الدائرة <span id="sizeVal"></span></label>
+      <input type="range" id="sizeRange" min="6" max="60" step="0.5">
+    </div>
+
+    <div class="field">
+      <label for="borderRange">سماكة الإطار <span id="borderVal"></span></label>
+      <input type="range" id="borderRange" min="0" max="18" step="0.5">
+    </div>
+
+    <div class="field">
+      <label for="opacityRange">شفافية الخلفية <span id="opacityVal"></span></label>
+      <input type="range" id="opacityRange" min="0" max="1" step="0.01">
+    </div>
+
+    <div class="colors-row">
+      <label class="color-item">الخلفية <input type="color" id="bgColorInput"></label>
+      <label class="color-item">الإطار <input type="color" id="borderColorInput"></label>
+      <label class="color-item">النص <input type="color" id="textColorInput"></label>
+    </div>
+
+    <div class="checks-row">
+      <label><input type="checkbox" id="pulseCheck"> نبض متحرك حول الدائرة</label>
+      <label><input type="checkbox" id="newTabCheck"> فتح الرابط بتبويب جديد</label>
+    </div>
+
+    <textarea id="configOut" class="config-out" readonly></textarea>
+    <button type="button" class="copy-btn" id="copyBtn">نسخ الإعدادات</button>
+  </div>
+
+  <script>
+    // ====== عدّل هذه القيم فقط ======
+    const CONFIG = {
+      imageSrc: "1000158855.jpg",
+      targetUrl: "https://example.com",
+      buttonText: "اضغط هنا",
+      openInNewTab: false,
+      posX: 50,
+      posY: 50,
+      sizePct: 22,
+      bgColor: "#2563eb",
+      bgOpacity: 0.09,
+      borderColor: "#ffffff",
+      borderPct: 8,
+      textColor: "#000000",
+      pulse: true
+    };
+    // ================================
+
+    const isEditMode = new URLSearchParams(window.location.search).get("edit") === "1";
+    const state = { ...CONFIG };
+
+    const img = document.getElementById("mainImage");
+    const btn = document.getElementById("hotspotBtn");
+    const errorBox = document.getElementById("errorBox");
+
+    if (isEditMode) {
+      document.body.classList.add("editing");
+    }
+
+    function normalizeUrl(raw) {
+      const clean = String(raw || "").trim();
+      if (!clean) return "#";
+      if (/^(https?:\/\/|mailto:|tel:|#|\/)/i.test(clean)) return clean;
+      return "https://" + clean;
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || "#2563eb").replace("#", "").trim();
+      const full = clean.length === 3
+        ? clean.split("").map((c) => c + c).join("")
+        : clean.padEnd(6, "0").slice(0, 6);
+      const r = parseInt(full.slice(0, 2), 16) || 0;
+      const g = parseInt(full.slice(2, 4), 16) || 0;
+      const b = parseInt(full.slice(4, 6), 16) || 0;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function formatConfigSnippet() {
+      return `const CONFIG = {
+      imageSrc: ${JSON.stringify(state.imageSrc)},
+      targetUrl: ${JSON.stringify(state.targetUrl)},
+      buttonText: ${JSON.stringify(state.buttonText)},
+      openInNewTab: ${Boolean(state.openInNewTab)},
+      posX: ${state.posX},
+      posY: ${state.posY},
+      sizePct: ${state.sizePct},
+      bgColor: ${JSON.stringify(state.bgColor)},
+      bgOpacity: ${state.bgOpacity},
+      borderColor: ${JSON.stringify(state.borderColor)},
+      borderPct: ${state.borderPct},
+      textColor: ${JSON.stringify(state.textColor)},
+      pulse: ${Boolean(state.pulse)}
+    };`;
+    }
+
+    function applyLayout() {
+      const rect = img.getBoundingClientRect();
+      if (!rect.width) return;
+
+      const btnPx = rect.width * (state.sizePct / 100);
+      btn.style.left = state.posX + "%";
+      btn.style.top = state.posY + "%";
+      btn.style.width = btnPx + "px";
+      btn.style.height = btnPx + "px";
+      btn.style.fontSize = Math.max(9, btnPx * 0.21) + "px";
+      btn.style.borderWidth = Math.max(0, btnPx * (state.borderPct / 100)) + "px";
+      btn.style.borderColor = state.borderColor;
+      btn.style.backgroundColor = hexToRgba(state.bgColor, state.bgOpacity);
+      btn.style.color = state.textColor;
+      btn.style.padding = Math.max(2, btnPx * 0.05) + "px";
+      btn.textContent = state.buttonText;
+
+      if (isEditMode) {
+        btn.href = "#";
+        btn.removeAttribute("target");
+        btn.removeAttribute("rel");
+        btn.classList.remove("pulse");
+        updateEditorReadout();
+      } else {
+        btn.href = normalizeUrl(state.targetUrl);
+        if (state.openInNewTab) {
+          btn.target = "_blank";
+          btn.rel = "noopener noreferrer";
+        } else {
+          btn.removeAttribute("target");
+          btn.removeAttribute("rel");
+        }
+        if (state.pulse) {
+          btn.classList.add("pulse");
+          btn.style.setProperty("--pulse-color", hexToRgba(state.bgColor, 0.55));
+        } else {
+          btn.classList.remove("pulse");
+        }
+      }
+    }
+
+    img.addEventListener("load", () => {
+      errorBox.style.display = "none";
+      img.style.display = "block";
+      btn.style.display = "flex";
+      applyLayout();
+    });
+
+    img.addEventListener("error", () => {
+      img.style.display = "none";
+      btn.style.display = "none";
+      errorBox.style.display = "block";
+      errorBox.textContent =
+        "ما انلكت الصورة باسم: " +
+        state.imageSrc +
+        " — تأكد إنها مرفوعة بجانب ملف index.html وبنفس الاسم والامتداد بالضبط (حتى الأحرف الكبيرة والصغيرة).";
+    });
+
+    img.src = state.imageSrc;
+
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => applyLayout()).observe(img);
+    }
+    window.addEventListener("resize", applyLayout);
+
+    btn.addEventListener("click", (e) => {
+      if (isEditMode) e.preventDefault();
+    });
+
+    // عناصر وضع التعديل (?edit=1)
+    const urlInput = document.getElementById("urlInput");
+    const textInput = document.getElementById("textInput");
+    const sizeRange = document.getElementById("sizeRange");
+    const borderRange = document.getElementById("borderRange");
+    const opacityRange = document.getElementById("opacityRange");
+    const bgColorInput = document.getElementById("bgColorInput");
+    const borderColorInput = document.getElementById("borderColorInput");
+    const textColorInput = document.getElementById("textColorInput");
+    const pulseCheck = document.getElementById("pulseCheck");
+    const newTabCheck = document.getElementById("newTabCheck");
+    const sizeVal = document.getElementById("sizeVal");
+    const borderVal = document.getElementById("borderVal");
+    const opacityVal = document.getElementById("opacityVal");
+    const configOut = document.getElementById("configOut");
+    const copyBtn = document.getElementById("copyBtn");
+
+    function updateEditorReadout() {
+      sizeVal.textContent = state.sizePct + "%";
+      borderVal.textContent = state.borderPct + "%";
+      opacityVal.textContent = Math.round(state.bgOpacity * 100) + "%";
+      configOut.value = formatConfigSnippet();
+    }
+
+    if (isEditMode) {
+      urlInput.value = state.targetUrl;
+      textInput.value = state.buttonText;
+      sizeRange.value = state.sizePct;
+      borderRange.value = state.borderPct;
+      opacityRange.value = state.bgOpacity;
+      bgColorInput.value = state.bgColor;
+      borderColorInput.value = state.borderColor;
+      textColorInput.value = state.textColor;
+      pulseCheck.checked = Boolean(state.pulse);
+      newTabCheck.checked = Boolean(state.openInNewTab);
+      updateEditorReadout();
+
+      urlInput.addEventListener("input", () => {
+        state.targetUrl = urlInput.value.trim();
+        applyLayout();
+      });
+      textInput.addEventListener("input", () => {
+        state.buttonText = textInput.value;
+        applyLayout();
+      });
+      sizeRange.addEventListener("input", () => {
+        state.sizePct = Number(sizeRange.value);
+        applyLayout();
+      });
+      borderRange.addEventListener("input", () => {
+        state.borderPct = Number(borderRange.value);
+        applyLayout();
+      });
+      opacityRange.addEventListener("input", () => {
+        state.bgOpacity = Number(opacityRange.value);
+        applyLayout();
+      });
+      bgColorInput.addEventListener("input", () => {
+        state.bgColor = bgColorInput.value;
+        applyLayout();
+      });
+      borderColorInput.addEventListener("input", () => {
+        state.borderColor = borderColorInput.value;
+        applyLayout();
+      });
+      textColorInput.addEventListener("input", () => {
+        state.textColor = textColorInput.value;
+        applyLayout();
+      });
+      pulseCheck.addEventListener("change", () => {
+        state.pulse = pulseCheck.checked;
+        applyLayout();
+      });
+      newTabCheck.addEventListener("change", () => {
+        state.openInNewTab = newTabCheck.checked;
+        applyLayout();
+      });
+
+      let dragging = false;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const rect = img.getBoundingClientRect();
+        const centerX = rect.left + (state.posX / 100) * rect.width;
+        const centerY = rect.top + (state.posY / 100) * rect.height;
+        offsetX = e.clientX - centerX;
+        offsetY = e.clientY - centerY;
+        dragging = true;
+        btn.setPointerCapture(e.pointerId);
+      });
+
+      btn.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const rect = img.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const x = ((e.clientX - offsetX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - offsetY - rect.top) / rect.height) * 100;
+        state.posX = Number(Math.max(0, Math.min(100, x)).toFixed(2));
+        state.posY = Number(Math.max(0, Math.min(100, y)).toFixed(2));
+        applyLayout();
+      });
+
+      function stopDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        if (e && e.pointerId !== undefined && btn.hasPointerCapture(e.pointerId)) {
+          btn.releasePointerCapture(e.pointerId);
+        }
+      }
+
+      btn.addEventListener("pointerup", stopDrag);
+      btn.addEventListener("pointercancel", stopDrag);
+
+      function showCopied() {
+        copyBtn.textContent = "تم النسخ ✓";
+        setTimeout(() => {
+          copyBtn.textContent = "نسخ الإعدادات";
+        }, 1800);
+      }
+
+      copyBtn.addEventListener("click", () => {
+        const txt = formatConfigSnippet();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(showCopied).catch(() => {
+            configOut.select();
+            configOut.setSelectionRange(0, txt.length);
+            document.execCommand("copy");
+            showCopied();
+          });
+        } else {
+          configOut.select();
+          configOut.setSelectionRange(0, txt.length);
+          document.execCommand("copy");
+          showCopied();
+        }
+      });
+    }
+  </script>
+</body>
+</html>
